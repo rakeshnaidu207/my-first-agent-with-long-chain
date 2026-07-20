@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agent Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #0B0B0D;
+    --panel: #16161A;
+    --border: #29292F;
+    --accent: #FFB020;
+    --accent-dim: #7A5A1E;
+    --accent-glow: rgba(255, 176, 32, 0.15);
+    --text: #EDEAE3;
+    --muted: #8B887C;
+    --error: #FF6B5E;
+    --user-bubble: #22242A;
+    --radius: 10px;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    height: 100%;
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Space Grotesk', sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    display: flex;
+    flex-direction: column;
+    background-image: radial-gradient(ellipse 80% 50% at 50% -10%, var(--accent-glow), transparent);
+  }
+
+  header {
+    padding: 18px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    max-width: 760px;
+    width: 100%;
+    margin: 0 auto;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 600;
+    font-size: 15px;
+    letter-spacing: 0.02em;
+  }
+
+  .brand .mark {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 8px 1px var(--accent-glow);
+  }
+
+  .status {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .status .dot { width: 6px; height: 6px; border-radius: 50%; background: #4ADE80; }
+
+  main {
+    flex: 1;
+    overflow-y: auto;
+    width: 100%;
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 24px 24px 8px;
+  }
+
+  .empty-state {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: var(--muted);
+    gap: 8px;
+  }
+
+  .empty-state .glyph {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 28px;
+    color: var(--accent);
+    margin-bottom: 4px;
+  }
+
+  .empty-state h2 { font-size: 17px; font-weight: 600; color: var(--text); margin: 0; }
+  .empty-state p { font-size: 13px; max-width: 380px; line-height: 1.5; margin: 0; }
+
+  .turn { margin-bottom: 28px; animation: rise 0.25s ease; }
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .user-msg {
+    background: var(--user-bubble);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px 16px;
+    font-size: 14.5px;
+    line-height: 1.5;
+    margin-bottom: 12px;
+    max-width: 88%;
+    margin-left: auto;
+  }
+
+  .trace {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12.5px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    margin-bottom: 10px;
+  }
+
+  .trace-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 14px;
+    cursor: pointer;
+    color: var(--muted);
+    user-select: none;
+  }
+
+  .trace-header:hover { color: var(--text); }
+
+  .trace-header .toggle-icon {
+    display: inline-block;
+    transition: transform 0.15s ease;
+    color: var(--accent);
+    margin-right: 6px;
+  }
+
+  .trace.collapsed .trace-body { display: none; }
+  .trace.collapsed .toggle-icon { transform: rotate(-90deg); }
+
+  .trace-body { border-top: 1px solid var(--border); padding: 4px 14px 10px; }
+
+  .trace-line {
+    padding: 5px 0;
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    border-bottom: 1px dashed var(--border);
+    opacity: 0;
+    animation: typein 0.25s ease forwards;
+  }
+
+  .trace-line:last-child { border-bottom: none; }
+
+  @keyframes typein { from { opacity: 0; } to { opacity: 1; } }
+
+  .trace-line .prefix { color: var(--accent); flex-shrink: 0; }
+  .trace-line .label { color: var(--muted); }
+  .trace-line .call { color: var(--text); }
+  .trace-line .result { color: #7FD8A4; }
+
+  .cursor {
+    display: inline-block;
+    width: 7px;
+    height: 13px;
+    background: var(--accent);
+    margin-left: 3px;
+    animation: blink 1s step-start infinite;
+    vertical-align: middle;
+  }
+
+  @keyframes blink { 50% { opacity: 0; } }
+
+  .agent-msg {
+    border: 1px solid var(--border);
+    border-left: 2px solid var(--accent);
+    border-radius: 0 var(--radius) var(--radius) 0;
+    padding: 12px 16px;
+    font-size: 14.5px;
+    line-height: 1.6;
+    max-width: 92%;
+    white-space: pre-wrap;
+  }
+
+  .error-msg {
+    border: 1px solid var(--error);
+    color: var(--error);
+    border-radius: var(--radius);
+    padding: 10px 14px;
+    font-size: 13px;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+
+  footer { max-width: 760px; width: 100%; margin: 0 auto; padding: 16px 24px 22px; }
+
+  .input-bar {
+    display: flex;
+    gap: 10px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 8px 8px 8px 16px;
+    transition: border-color 0.15s ease;
+  }
+
+  .input-bar:focus-within { border-color: var(--accent-dim); }
+
+  textarea {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    resize: none;
+    color: var(--text);
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 14.5px;
+    line-height: 1.5;
+    padding: 8px 0;
+    max-height: 140px;
+  }
+
+  textarea::placeholder { color: var(--muted); }
+
+  button.send {
+    background: var(--accent);
+    color: #1a1200;
+    border: none;
+    border-radius: 7px;
+    padding: 0 18px;
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 600;
+    font-size: 13.5px;
+    cursor: pointer;
+    transition: filter 0.15s ease, transform 0.1s ease;
+  }
+
+  button.send:hover { filter: brightness(1.08); }
+  button.send:active { transform: scale(0.97); }
+  button.send:disabled { background: var(--border); color: var(--muted); cursor: not-allowed; }
+
+  .hint {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10.5px;
+    color: var(--muted);
+    margin-top: 8px;
+    text-align: center;
+    letter-spacing: 0.03em;
+  }
+
+  main::-webkit-scrollbar { width: 8px; }
+  main::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand"><span class="mark"></span> Agent Console</div>
+  <div class="status"><span class="dot"></span> gemini-flash-latest</div>
+</header>
+
+<main id="main">
+  <div class="empty-state" id="emptyState">
+    <div class="glyph">&gt;_</div>
+    <h2>No conversation yet</h2>
+    <p>Ask about the weather in Tokyo, London, or New York — or hand it a calculation. The agent's tool calls show up in the trace above its answer.</p>
+  </div>
+</main>
+
+<footer>
+  <div class="input-bar">
+    <textarea id="input" rows="1" placeholder="Message the agent..."></textarea>
+    <button class="send" id="sendBtn">Send</button>
+  </div>
+  <div class="hint">ENTER TO SEND · SHIFT+ENTER FOR NEW LINE</div>
+</footer>
+
+<script>
+const main = document.getElementById('main');
+const emptyState = document.getElementById('emptyState');
+const input = document.getElementById('input');
+const sendBtn = document.getElementById('sendBtn');
+const sessionId = 'sess-' + Math.random().toString(36).slice(2);
+
+let busy = false;
+
+input.addEventListener('input', () => {
+  input.style.height = 'auto';
+  input.style.height = Math.min(input.scrollHeight, 140) + 'px';
+});
+
+input.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    send();
+  }
+});
+
+sendBtn.addEventListener('click', send);
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+function toggleTrace(el) {
+  el.classList.toggle('collapsed');
+}
+
+async function send() {
+  const text = input.value.trim();
+  if (!text || busy) return;
+
+  emptyState.remove();
+  busy = true;
+  sendBtn.disabled = true;
+  input.value = '';
+  input.style.height = 'auto';
+
+  const turn = document.createElement('div');
+  turn.className = 'turn';
+
+  const userMsg = document.createElement('div');
+  userMsg.className = 'user-msg';
+  userMsg.textContent = text;
+  turn.appendChild(userMsg);
+
+  const trace = document.createElement('div');
+  trace.className = 'trace';
+  const traceHeader = document.createElement('div');
+  traceHeader.className = 'trace-header';
+  traceHeader.innerHTML = '<span><span class="toggle-icon">▾</span>thinking <span class="cursor"></span></span><span class="step-count"></span>';
+  traceHeader.onclick = () => toggleTrace(trace);
+  const traceBody = document.createElement('div');
+  traceBody.className = 'trace-body';
+  trace.appendChild(traceHeader);
+  trace.appendChild(traceBody);
+  turn.appendChild(trace);
+
+  main.appendChild(turn);
+  main.scrollTop = main.scrollHeight;
+
+  const startTime = performance.now();
+
+  try {
+    const resp = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: text, session_id: sessionId }),
+    });
+    const data = await resp.json();
+    const elapsed = ((performance.now() - startTime) / 1000).toFixed(1);
+
+    if (data.error) {
+      traceHeader.innerHTML = `<span><span class="toggle-icon">▾</span>error</span><span class="step-count">${elapsed}s</span>`;
+      const errMsg = document.createElement('div');
+      errMsg.className = 'error-msg';
+      errMsg.textContent = 'Error: ' + data.error;
+      turn.appendChild(errMsg);
+    } else {
+      let toolCallCount = 0;
+      data.trace.forEach((item, i) => {
+        const line = document.createElement('div');
+        line.className = 'trace-line';
+        line.style.animationDelay = (i * 60) + 'ms';
+
+        if (item.type === 'tool_call') {
+          toolCallCount++;
+          line.innerHTML = `<span class="prefix">&gt;</span><span class="label">call</span> <span class="call">${escapeHtml(item.text)}</span>`;
+        } else if (item.type === 'tool_result') {
+          line.innerHTML = `<span class="prefix">&lt;</span><span class="label">result</span> <span class="result">${escapeHtml(item.text)}</span>`;
+        } else if (item.type === 'step') {
+          line.innerHTML = `<span class="prefix">·</span><span class="label">${escapeHtml(item.text)}</span>`;
+        } else {
+          line.innerHTML = `<span class="prefix">·</span><span class="label">${escapeHtml(item.text)}</span>`;
+        }
+        traceBody.appendChild(line);
+      });
+
+      traceHeader.innerHTML = `<span><span class="toggle-icon">▾</span>${toolCallCount} tool call${toolCallCount === 1 ? '' : 's'}</span><span class="step-count">${elapsed}s</span>`;
+      if (toolCallCount === 0) trace.classList.add('collapsed');
+
+      const agentMsg = document.createElement('div');
+      agentMsg.className = 'agent-msg';
+      agentMsg.textContent = data.answer;
+      turn.appendChild(agentMsg);
+    }
+  } catch (err) {
+    traceHeader.innerHTML = `<span><span class="toggle-icon">▾</span>error</span>`;
+    const errMsg = document.createElement('div');
+    errMsg.className = 'error-msg';
+    errMsg.textContent = 'Connection error: ' + err.message;
+    turn.appendChild(errMsg);
+  }
+
+  main.scrollTop = main.scrollHeight;
+  busy = false;
+  sendBtn.disabled = false;
+  input.focus();
+}
+</script>
+
+</body>
+</html>
